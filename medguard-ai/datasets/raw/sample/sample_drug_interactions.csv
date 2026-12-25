@@ -1,0 +1,4 @@
+ingredient_1,ingredient_2,interaction_description,severity,evidence_level,source_name,source_record_id
+Warfarin,Ibuprofen,"TEST FIXTURE ONLY — Illustrates how a confirmed/labeled interaction record is stored. Do not rely on sample data for clinical decisions.",major,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-int-001
+Paracetamol,Acetaminophen,"TEST FIXTURE ONLY — Illustrates duplicate active ingredient synonym detection.",high,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-int-002
+Amlodipine,Ibuprofen,"TEST FIXTURE ONLY — Illustrates how a statistical research association is separated from confirmed evidence.",moderate,research_association,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-int-003

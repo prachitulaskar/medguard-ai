@@ -1,0 +1,6 @@
+{
+  "name": "MedGuard AI",
+  "description": "Prescription verification and drug safety analysis powered by Gemini Vision, an indexed Indian medicine catalog, RxNorm lookup, and deterministic interaction checks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

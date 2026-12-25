@@ -1,0 +1,7 @@
+ingredient_name,side_effect_name,frequency,evidence_type,source_name,source_record_id
+Paracetamol,Nausea,sample_placeholder,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-001
+Paracetamol,Rash,sample_placeholder,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-002
+Amoxicillin,Diarrhea,sample_placeholder,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-003
+Pantoprazole,Headache,sample_placeholder,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-004
+Amlodipine,Ankle swelling (edema),sample_placeholder,sample_test_only,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-005
+Ibuprofen,Stomach upset,sample_placeholder,research_association,SAMPLE_DATA_NOT_CLINICAL_EVIDENCE,smp-se-006

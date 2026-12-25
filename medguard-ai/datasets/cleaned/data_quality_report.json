@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-22T07:33:13.788782+00:00",
+  "pipeline_engines": {
+    "pandas": false,
+    "numpy": false,
+    "rapidfuzz": false,
+    "sqlalchemy": false,
+    "sqlite3_version": "3.40.1"
+  },
+  "raw_totals": {
+    "all_raw_rows": 255517,
+    "by_source": {
+      "Indian Medicine Dataset (junioralive)": 253973,
+      "MedicineNutri Brand Compositions India": 1379,
+      "MedGuard Curated Seed Catalog": 165
+    }
+  },
+  "cleaned_totals": {
+    "all_cleaned_rows": 255517,
+    "exact_full_row_duplicates_flagged": 5,
+    "duplicate_brand_groups": 4365,
+    "brand_groups_with_composition_conflict": 207,
+    "brand_groups_with_manufacturer_conflict": 1621,
+    "brand_groups_with_discontinued_conflict": 455,
+    "unique_active_ingredient_combinations": 3276,
+    "shared_composition_groups": 2571,
+    "spelling_variant_candidate_groups": 203,
+    "review_required_rows": 17413,
+    "rows_with_any_missing_field": 7037
+  },
+  "field_quality": {
+    "missing_brand_name": 0,
+    "missing_generic_name": 0,
+    "missing_active_ingredients": 0,
+    "missing_strength": 4196,
+    "missing_manufacturer": 47,
+    "missing_dosage_form": 1477,
+    "missing_price": 1548,
+    "invalid_price_flagged_null": 4,
+    "discontinued_true": 7905,
+    "invalid_discontinued_flag": 0
+  },
+  "transformations_applied": {
+    "raw_repeated_spaces_fixed": 1441,
+    "raw_special_chars_detected": 23,
+    "ingredient_spellings_normalized": 8557,
+    "strengths_unit_standardized": 3955,
+    "dosage_forms_inferred_from_name": 251699,
+    "dosage_forms_inferred_from_pack": 797,
+    "dosage_forms_kept_null": 1477,
+    "audit_log_entries_generated": 25546
+  },
+  "safety_note": "Original files in server/data/ were never modified. No missing medicine names, ingredients, or manufacturers were invented. Records with conflicting strengths, manufacturers, ingredients, dosage forms, or release types were never auto-merged. Validation status stays 'source_present_unverified_identity' unless checked against an authoritative registry (e.g., ABDM Drug Registry or RxNorm)."
+}

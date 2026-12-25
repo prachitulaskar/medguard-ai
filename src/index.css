@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F4F7F9;
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -10%, rgba(11, 110, 117, 0.085), transparent 68%),
+      radial-gradient(ellipse 55% 35% at 92% 6%, rgba(14, 111, 78, 0.055), transparent 65%);
+    background-attachment: fixed;
+    color: #0F1F2E;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #0B6E75;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE4EA;
+  box-shadow:
+    0 1px 2px rgba(15, 31, 46, 0.035),
+    0 10px 26px -16px rgba(15, 31, 46, 0.12);
+}
+
+.surface-card-hover {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.surface-card-hover:hover {
+  border-color: #96BFC4;
+  box-shadow:
+    0 2px 6px rgba(15, 31, 46, 0.05),
+    0 14px 30px -18px rgba(11, 110, 117, 0.24);
+  transform: translateY(-1px);
+}
+
+@keyframes mg-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: mg-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mg-soundbar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.soundbar-1 {
+  animation: mg-soundbar 780ms ease-in-out infinite;
+}
+.soundbar-2 {
+  animation: mg-soundbar 620ms ease-in-out 140ms infinite;
+}
+.soundbar-3 {
+  animation: mg-soundbar 860ms ease-in-out 260ms infinite;
+}
+.soundbar-4 {
+  animation: mg-soundbar 700ms ease-in-out 90ms infinite;
+}
+
+@keyframes mg-auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-auth-enter {
+  animation: mg-auth-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mg-splash-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-splash-progress {
+  animation: mg-splash-progress 2.4s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-auth-enter,
+  .animate-splash-progress,
+  .soundbar-1,
+  .soundbar-2,
+  .soundbar-3,
+  .soundbar-4 {
+    animation: none !important;
+  }
+  .surface-card-hover:hover {
+    transform: none;
+  }
+}
+
+/* Smooth print report styling */
+@media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    background-image: none !important;
+  }
+  .surface-card {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+  }
+}

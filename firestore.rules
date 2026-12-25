@@ -1,0 +1,646 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // -------------------------------------------------------------------------
+    // Phase 4: Global Safety Net (Default Deny)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Reusable Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function emailMatchesAuth(email) {
+      return !('email' in request.auth.token)
+        || (request.auth.token.email is string && email.lower() == request.auth.token.email.lower());
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data)
+        || data[key] == null
+        || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalRangeInt(data, key, minVal, maxVal) {
+      return !(key in data)
+        || data[key] == null
+        || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalRangeNumber(data, key, minVal, maxVal) {
+      return !(key in data)
+        || data[key] == null
+        || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 2: Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function hasRequiredUserKeys(data) {
+      return data.keys().hasAll([
+        'uid',
+        'fullName',
+        'email',
+        'authProvider',
+        'onboardingStep',
+        'onboardingCompleted',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'email',
+        'authProvider',
+        'age',
+        'preferredLanguage',
+        'gender',
+        'heightCm',
+        'weightKg',
+        'emergencyContactName',
+        'emergencyContactPhone',
+        'onboardingStep',
+        'onboardingCompleted',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'authProvider',
+          'age',
+          'preferredLanguage',
+          'gender',
+          'heightCm',
+          'weightKg',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'onboardingStep',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.fullName is string
+        && data.fullName.size() >= 1
+        && data.fullName.size() <= 120
+        && isValidEmail(data.email)
+        && emailMatchesAuth(data.email)
+        && data.authProvider is string
+        && data.authProvider in ['email_password', 'google', 'both']
+        && isOptionalRangeInt(data, 'age', 1, 120)
+        && isOptionalBoundedString(data, 'preferredLanguage', 16)
+        && (!('preferredLanguage' in data) || data.preferredLanguage == null || data.preferredLanguage.size() >= 2)
+        && (!('gender' in data) || data.gender == null || (data.gender is string && data.gender in ['female', 'male', 'non_binary', 'prefer_not_to_say']))
+        && isOptionalRangeNumber(data, 'heightCm', 30, 260)
+        && isOptionalRangeNumber(data, 'weightKg', 1, 400)
+        && isOptionalBoundedString(data, 'emergencyContactName', 120)
+        && isOptionalBoundedString(data, 'emergencyContactPhone', 24)
+        && (!('emergencyContactPhone' in data) || data.emergencyContactPhone == null || data.emergencyContactPhone.matches('^$|^\\+?[0-9\\s\\-()]{7,20}$'))
+        && data.onboardingStep is int
+        && data.onboardingStep >= 1
+        && data.onboardingStep <= 3
+        && data.onboardingCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasRequiredAnalysisKeys(data) {
+      return data.keys().hasAll([
+        'analysisId',
+        'userId',
+        'sourceMode',
+        'documentType',
+        'doctorNotes',
+        'summaryTotal',
+        'summaryGreen',
+        'summaryYellow',
+        'summaryRed',
+        'summaryHighWarnings',
+        'medicineNames',
+        'reportData',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'analysisId',
+        'userId',
+        'sourceMode',
+        'documentType',
+        'activeLanguage',
+        'sourceFilename',
+        'doctorNotes',
+        'summaryTotal',
+        'summaryGreen',
+        'summaryYellow',
+        'summaryRed',
+        'summaryHighWarnings',
+        'medicineNames',
+        'reportData',
+        'createdAt',
+        'updatedAt'
+      ]);
+    }
+
+    function isValidAnalysis(data, userId, analysisId) {
+      return data.keys().hasOnly([
+          'analysisId',
+          'userId',
+          'sourceMode',
+          'documentType',
+          'activeLanguage',
+          'sourceFilename',
+          'doctorNotes',
+          'summaryTotal',
+          'summaryGreen',
+          'summaryYellow',
+          'summaryRed',
+          'summaryHighWarnings',
+          'medicineNames',
+          'reportData',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.analysisId is string
+        && isValidId(data.analysisId)
+        && data.analysisId == analysisId
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.sourceMode is string
+        && data.sourceMode in ['image_ocr', 'manual']
+        && data.documentType is string
+        && data.documentType.size() >= 1
+        && data.documentType.size() <= 120
+        && isOptionalBoundedString(data, 'activeLanguage', 16)
+        && (!('activeLanguage' in data) || data.activeLanguage == null || data.activeLanguage.size() >= 2)
+        && isOptionalBoundedString(data, 'sourceFilename', 200)
+        && data.doctorNotes is string
+        && data.doctorNotes.size() <= 2000
+        && data.summaryTotal is int && data.summaryTotal >= 0 && data.summaryTotal <= 100
+        && data.summaryGreen is int && data.summaryGreen >= 0 && data.summaryGreen <= 100
+        && data.summaryYellow is int && data.summaryYellow >= 0 && data.summaryYellow <= 100
+        && data.summaryRed is int && data.summaryRed >= 0 && data.summaryRed <= 100
+        && data.summaryHighWarnings is int && data.summaryHighWarnings >= 0 && data.summaryHighWarnings <= 100
+        && data.medicineNames is list
+        && data.medicineNames.size() <= 40
+        && (data.medicineNames.size() == 0 || (data.medicineNames[0] is string && data.medicineNames[0].size() <= 160))
+        && data.reportData is map
+        && data.reportData.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Medicine Reminder System Helpers (Collections 3-5)
+    // -------------------------------------------------------------------------
+    function isValidReminderId(id) {
+      return isValidId(id) && id.size() <= 100;
+    }
+
+    function isValidTimeHHMM(val) {
+      return val is string
+        && val.size() == 5
+        && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    // Validated Gregorian calendar date (2000-2099, exact month lengths & leap years)
+    function isValidDateYMD(val) {
+      return val is string
+        && val.size() == 10
+        && (
+          val.matches('^20[0-9]{2}-(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])$')
+          || val.matches('^20[0-9]{2}-(0[469]|11)-(0[1-9]|[12][0-9]|30)$')
+          || val.matches('^20[0-9]{2}-02-(0[1-9]|1[0-9]|2[0-8])$')
+          || val.matches('^20([02468][048]|[13579][26])-02-29$')
+        );
+    }
+
+    function isValidTimesList(times) {
+      return times is list
+        && times.size() <= 8
+        && (times.size() < 1 || isValidTimeHHMM(times[0]))
+        && (times.size() < 2 || isValidTimeHHMM(times[1]))
+        && (times.size() < 3 || isValidTimeHHMM(times[2]))
+        && (times.size() < 4 || isValidTimeHHMM(times[3]))
+        && (times.size() < 5 || isValidTimeHHMM(times[4]))
+        && (times.size() < 6 || isValidTimeHHMM(times[5]))
+        && (times.size() < 7 || isValidTimeHHMM(times[6]))
+        && (times.size() < 8 || isValidTimeHHMM(times[7]))
+        && times.toSet().size() == times.size();
+    }
+
+    function isValidDayInt(v) {
+      return v is int && v >= 0 && v <= 6;
+    }
+
+    function isValidDaysOfWeekList(days) {
+      return days is list
+        && days.size() >= 1
+        && days.size() <= 7
+        && days.hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && (days.size() < 1 || isValidDayInt(days[0]))
+        && (days.size() < 2 || isValidDayInt(days[1]))
+        && (days.size() < 3 || isValidDayInt(days[2]))
+        && (days.size() < 4 || isValidDayInt(days[3]))
+        && (days.size() < 5 || isValidDayInt(days[4]))
+        && (days.size() < 6 || isValidDayInt(days[5]))
+        && (days.size() < 7 || isValidDayInt(days[6]))
+        && days.toSet().size() == days.size();
+    }
+
+    function isDeterministicLogId(logId, data) {
+      return logId == (
+        data.reminderId
+        + '_'
+        + data.scheduledDate.split('-')[0]
+        + data.scheduledDate.split('-')[1]
+        + data.scheduledDate.split('-')[2]
+        + '_'
+        + data.scheduledTime.split(':')[0]
+        + data.scheduledTime.split(':')[1]
+      );
+    }
+
+    function isValidLogStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus == 'snoozed' && nextStatus in ['taken', 'skipped', 'missed', 'snoozed'])
+        || (prevStatus == 'missed' && nextStatus in ['taken', 'skipped']);
+    }
+
+    function parentAnalysisExists(userId, analysisId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/analyses/$(analysisId));
+    }
+
+    // Collection 3: /users/{userId}/reminderSettings/default
+    function hasRequiredReminderSettingsKeys(data) {
+      return data.keys().hasAll([
+        'userId', 'wakeTime', 'breakfastTime', 'lunchTime', 'dinnerTime', 'sleepTime',
+        'notificationsEnabled', 'showMedicineNamesInNotifications', 'soundEnabled',
+        'defaultSnoozeMinutes', 'missedGraceMinutes', 'timezone', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'wakeTime', 'breakfastTime', 'lunchTime', 'dinnerTime', 'sleepTime',
+        'notificationsEnabled', 'showMedicineNamesInNotifications', 'soundEnabled',
+        'defaultSnoozeMinutes', 'missedGraceMinutes', 'timezone', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidReminderSettings(data, userId) {
+      return hasRequiredReminderSettingsKeys(data)
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidTimeHHMM(data.wakeTime)
+        && isValidTimeHHMM(data.breakfastTime)
+        && isValidTimeHHMM(data.lunchTime)
+        && isValidTimeHHMM(data.dinnerTime)
+        && isValidTimeHHMM(data.sleepTime)
+        && data.notificationsEnabled is bool
+        && data.showMedicineNamesInNotifications is bool
+        && data.soundEnabled is bool
+        && data.defaultSnoozeMinutes is int && data.defaultSnoozeMinutes >= 5 && data.defaultSnoozeMinutes <= 60
+        && data.missedGraceMinutes is int && data.missedGraceMinutes >= 15 && data.missedGraceMinutes <= 240
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 4: /users/{userId}/reminders/{reminderId}
+    function hasRequiredReminderKeys(data) {
+      return data.keys().hasAll([
+        'reminderId', 'userId', 'sourceAnalysisId', 'medicineName',
+        'rawDosage', 'rawFrequency', 'rawDuration', 'rawTimingNote', 'rawFoodRelation',
+        'selectedFoodPreference', 'times', 'daysOfWeek', 'startDate', 'endDate',
+        'enabled', 'isAsNeeded', 'needsClinicianConfirm',
+        'patientReportedReviewConfirmed', 'patientReportedReviewAt',
+        'patientConfirmedAt', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'reminderId', 'userId', 'sourceAnalysisId', 'medicineName',
+        'rawDosage', 'rawFrequency', 'rawDuration', 'rawTimingNote', 'rawFoodRelation',
+        'selectedFoodPreference', 'times', 'daysOfWeek', 'startDate', 'endDate',
+        'enabled', 'isAsNeeded', 'needsClinicianConfirm',
+        'patientReportedReviewConfirmed', 'patientReportedReviewAt',
+        'patientConfirmedAt', 'status', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidReminder(data, userId, reminderId) {
+      return hasRequiredReminderKeys(data)
+        && data.reminderId is string
+        && isValidReminderId(data.reminderId)
+        && data.reminderId == reminderId
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && (data.sourceAnalysisId == null || isValidId(data.sourceAnalysisId))
+        && data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 160
+        && data.rawDosage is string && data.rawDosage.size() <= 200
+        && data.rawFrequency is string && data.rawFrequency.size() <= 300
+        && data.rawDuration is string && data.rawDuration.size() <= 160
+        && data.rawTimingNote is string && data.rawTimingNote.size() <= 500
+        && data.rawFoodRelation is string
+        && data.rawFoodRelation in ['before_food', 'after_food', 'with_food', 'empty_stomach', 'bedtime', 'unspecified']
+        && data.selectedFoodPreference is string
+        && data.selectedFoodPreference in ['before_food', 'after_food', 'with_food', 'empty_stomach', 'bedtime', 'none', 'unspecified']
+        && isValidTimesList(data.times)
+        && (data.times.size() >= 1 || data.isAsNeeded == true || data.enabled == false)
+        && isValidDaysOfWeekList(data.daysOfWeek)
+        && isValidDateYMD(data.startDate)
+        && (data.endDate == null || isValidDateYMD(data.endDate))
+        && (data.endDate == null || data.endDate >= data.startDate)
+        && data.enabled is bool
+        && data.isAsNeeded is bool
+        && data.needsClinicianConfirm is bool
+        && data.patientReportedReviewConfirmed is bool
+        && (data.patientReportedReviewAt == null || data.patientReportedReviewAt is timestamp)
+        && (
+          data.enabled == false
+          || data.needsClinicianConfirm == false
+          || (data.patientReportedReviewConfirmed == true && data.patientReportedReviewAt is timestamp)
+        )
+        && data.patientConfirmedAt is timestamp
+        && data.status is string && data.status in ['active', 'paused', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 5: /users/{userId}/reminderLogs/{logId}
+    function hasRequiredReminderLogKeys(data) {
+      return data.keys().hasAll([
+        'logId', 'userId', 'reminderId', 'medicineName',
+        'scheduledDate', 'scheduledTime', 'status', 'actedAt',
+        'snoozedUntil', 'note', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'logId', 'userId', 'reminderId', 'medicineName',
+        'scheduledDate', 'scheduledTime', 'status', 'actedAt',
+        'snoozedUntil', 'note', 'createdAt', 'updatedAt'
+      ]);
+    }
+
+    function isValidReminderLog(data, userId, logId) {
+      return hasRequiredReminderLogKeys(data)
+        && data.logId is string
+        && isValidId(data.logId)
+        && data.logId == logId
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.reminderId is string
+        && isValidReminderId(data.reminderId)
+        && data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 160
+        && isValidDateYMD(data.scheduledDate)
+        && isValidTimeHHMM(data.scheduledTime)
+        && isDeterministicLogId(logId, data)
+        && data.status is string && data.status in ['taken', 'snoozed', 'missed', 'skipped']
+        && data.actedAt is timestamp
+        && (
+          (data.status == 'snoozed' && data.snoozedUntil is timestamp && data.snoozedUntil > request.time)
+          || (data.status != 'snoozed' && data.snoozedUntil == null)
+        )
+        && (data.note == null || (data.note is string && data.note.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection 1: /users/{userId} (PII Isolated, Owner-Only)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && hasRequiredUserKeys(incoming())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName',
+          'authProvider',
+          'age',
+          'preferredLanguage',
+          'gender',
+          'heightCm',
+          'weightKg',
+          'emergencyContactName',
+          'emergencyContactPhone',
+          'onboardingStep',
+          'onboardingCompleted',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // Collection 2: /users/{userId}/analyses/{analysisId}
+      // -----------------------------------------------------------------------
+      match /analyses/{analysisId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid && isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && hasRequiredAnalysisKeys(incoming())
+          && isValidAnalysis(incoming(), userId, analysisId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidAnalysis(incoming(), userId, analysisId)
+          && incoming().userId == existing().userId
+          && incoming().analysisId == existing().analysisId
+          && incoming().sourceMode == existing().sourceMode
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'documentType',
+            'activeLanguage',
+            'doctorNotes',
+            'summaryTotal',
+            'summaryGreen',
+            'summaryYellow',
+            'summaryRed',
+            'summaryHighWarnings',
+            'medicineNames',
+            'reportData',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(analysisId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Collection 3: /users/{userId}/reminderSettings/{settingId}
+      // -----------------------------------------------------------------------
+      match /reminderSettings/{settingId} {
+        allow get: if isSignedIn() && isValidId(userId) && settingId == 'default' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && settingId == 'default'
+          && isValidReminderSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && settingId == 'default'
+          && isValidReminderSettings(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'wakeTime', 'breakfastTime', 'lunchTime', 'dinnerTime', 'sleepTime',
+            'notificationsEnabled', 'showMedicineNamesInNotifications', 'soundEnabled',
+            'defaultSnoozeMinutes', 'missedGraceMinutes', 'timezone', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && settingId == 'default';
+      }
+
+      // -----------------------------------------------------------------------
+      // Collection 4: /users/{userId}/reminders/{reminderId}
+      // -----------------------------------------------------------------------
+      match /reminders/{reminderId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidReminderId(reminderId) && isOwner(userId);
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid && isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidReminderId(reminderId)
+          && isValidReminder(incoming(), userId, reminderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (incoming().sourceAnalysisId == null || parentAnalysisExists(userId, incoming().sourceAnalysisId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidReminderId(reminderId)
+          && isValidReminder(incoming(), userId, reminderId)
+          && incoming().userId == existing().userId
+          && incoming().reminderId == existing().reminderId
+          && incoming().sourceAnalysisId == existing().sourceAnalysisId
+          && incoming().medicineName == existing().medicineName
+          && incoming().rawDosage == existing().rawDosage
+          && incoming().rawFrequency == existing().rawFrequency
+          && incoming().rawDuration == existing().rawDuration
+          && incoming().rawTimingNote == existing().rawTimingNote
+          && incoming().rawFoodRelation == existing().rawFoodRelation
+          && incoming().needsClinicianConfirm == existing().needsClinicianConfirm
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'selectedFoodPreference', 'times', 'daysOfWeek', 'startDate', 'endDate',
+            'enabled', 'isAsNeeded', 'patientReportedReviewConfirmed',
+            'patientReportedReviewAt', 'patientConfirmedAt', 'status', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidReminderId(reminderId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Collection 5: /users/{userId}/reminderLogs/{logId}
+      // -----------------------------------------------------------------------
+      match /reminderLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid && isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidReminderLog(incoming(), userId, logId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().actedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidReminderLog(incoming(), userId, logId)
+          && incoming().userId == existing().userId
+          && incoming().logId == existing().logId
+          && incoming().reminderId == existing().reminderId
+          && incoming().scheduledDate == existing().scheduledDate
+          && incoming().scheduledTime == existing().scheduledTime
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().actedAt == request.time
+          && isValidLogStatusTransition(existing().status, incoming().status)
+          && parentUserExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'actedAt', 'snoozedUntil', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}
